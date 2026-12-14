@@ -1,4 +1,4 @@
-# Hướng dẫn kết nối CI/CD (GitHub Actions -> Render & Vercel)
+# Hướng dẫn kết nối CI/CD (GitHub Actions -> Máy ảo VPS / Render / Vercel)
 
 Repository: `https://github.com/acsu345/NguyenHoangPhuc_Event-Ticket`
 
@@ -8,30 +8,44 @@ Repository: `https://github.com/acsu345/NguyenHoangPhuc_Event-Ticket`
 
 Tự động chạy mỗi khi `push` hoặc mở `pull_request` vào nhánh `main` (hoặc `develop`):
 - **Backend CI**: Thiết lập Java 17, chạy `mvn -B test` và đóng gói JAR.
-- **Database CI**: Khởi chạy PostgreSQL 15 container và chạy kiểm tra `database/schema.sql` + `database/seed.sql`.
-- **Frontend CI**: Kiểm tra TypeScript & build Vite (`npm run build`) ngay khi `frontend/src/main.tsx` được triển khai (từ task `P1-03`).
+- **Database CI**: Khởi chạy PostgreSQL 15 container và kiểm tra `database/schema.sql` + `database/seed.sql`.
+- **Frontend CI**: Kiểm tra TypeScript & build Vite (`npm run build`) ngay khi `frontend/src/main.tsx` có code (từ task `P1-03`).
 
 ---
 
-## 2. Luồng CD (`.github/workflows/cd.yml`)
+## 2. Deploy tự động lên Máy ảo / VPS qua SSH (`.github/workflows/cd.yml`)
 
-Tự động kích hoạt sau khi **BBTicket CI** chạy thành công trên nhánh `main` (hoặc chạy thủ công qua nút **Run workflow** trên GitHub).
+### Bước 1: Chuẩn bị máy ảo (chỉ làm 1 lần)
+Đăng nhập vào máy ảo (Ubuntu/Debian) qua Console trên Wiservices Platform hoặc SSH và cài sẵn `git` + `docker` (kèm Docker Compose v2):
+```bash
+sudo apt-get update && sudo apt-get install -y git curl
+curl -fsSL https://get.docker.com | sudo sh
+sudo usermod -aG docker $USER
+# Mở lại session SSH hoặc chạy: newgrp docker
+```
+Đồng thời mở cổng **80** (Frontend/Nginx) và **8080** (Backend API/Swagger) trong mục **Firewall / Security Group** trên trang quản trị máy ảo.
 
-### A. Kết nối Deploy Backend lên Render (dùng Blueprint `render.yaml`)
-1. Đăng nhập [Render](https://render.com) → chọn **New +** → **Blueprint** → kết nối repo `acsu345/NguyenHoangPhuc_Event-Ticket`.
-2. Render tự đọc file `render.yaml` ở thư mục gốc để tạo PostgreSQL `bbticket-db` và Web Service `bbticket-backend`.
-3. Trong Render Dashboard của `bbticket-backend`:
-   - Nhập biến môi trường `GEMINI_API_KEY` và `CORS_ALLOWED_ORIGINS` (domain Vercel của bạn).
-   - `DB_HOST`, `DB_PORT`, `DB_NAME`, `DB_USERNAME`, `DB_PASSWORD` được Render tự động nối từ `bbticket-db` sang cấu hình JDBC trong `application-prod.yml`.
-4. Lấy **Deploy Hook URL** trong *Settings → Deploy Hook* của service Render, rồi thêm vào GitHub Repo:
-   - Vào **GitHub Repo → Settings → Secrets and variables → Actions → New repository secret**
-   - Name: `RENDER_DEPLOY_HOOK_URL`
+### Bước 2: Thêm Repository Secrets trên GitHub
+Vào **GitHub Repo → Settings → Secrets and variables → Actions → New repository secret**, thêm các secret sau:
 
-### B. Kết nối Deploy Frontend lên Vercel
-1. Kết nối repo GitHub trên [Vercel](https://vercel.com) với **Root Directory** là `frontend` (Framework: `Vite`), thêm biến môi trường `VITE_API_BASE_URL=https://<your-render-backend>.onrender.com/api`.
-2. Nếu muốn GitHub Actions chủ động deploy sau khi CI pass, thêm 3 secrets vào GitHub Actions:
-   - `VERCEL_TOKEN`: tạo tại Vercel Account Settings → Tokens
-   - `VERCEL_ORG_ID`: lấy trong `.vercel/project.json` sau khi chạy `vercel link`
-   - `VERCEL_PROJECT_ID`: lấy trong `.vercel/project.json`
+| Tên Secret | Bắt buộc? | Giá trị |
+| :--- | :---: | :--- |
+| `VPS_HOST` | Bắt buộc | Public IP của máy ảo (ví dụ `103.xxx.xxx.xxx`) |
+| `VPS_USER` | Bắt buộc | Tên user SSH (ví dụ `root` hoặc `ubuntu`) |
+| `VPS_SSH_KEY` | Dùng Key **hoặc** Pass | Toàn bộ nội dung file Private Key SSH (`-----BEGIN ...-----`) |
+| `VPS_PASSWORD` | Dùng Pass **hoặc** Key | Mật khẩu SSH nếu không dùng Private Key |
+| `VPS_PORT` | Tùy chọn | Cổng SSH (mặc định `22` nếu bỏ trống) |
+| `GEMINI_API_KEY` | Tùy chọn (cần cho Phase 3) | API key Google Gemini (`gemini-2.5-flash`) |
+| `CORS_ALLOWED_ORIGINS` | Tùy chọn | Ví dụ `http://<VPS_HOST>,http://<VPS_HOST>:5173` |
 
-> Khi chưa thêm các secret trên, workflow CD vẫn kết thúc xanh (bỏ qua bước deploy an toàn) để không làm lỗi pipeline trong Phase 1–3.
+### Bước 3: Kiểm tra sau khi deploy
+- Khi push lên `main` và **BBTicket CI** xanh, job **`Deploy to VPS`** tự động chạy `docker compose up -d --build` tại `~/bbticket` trên máy ảo.
+- Bạn cũng có thể bấm chạy tay bất kỳ lúc nào tại **Actions → BBTicket CD → Run workflow**.
+- Truy cập kiểm tra:
+  - Backend Swagger API: `http://<VPS_HOST>:8080/swagger-ui.html`
+  - Frontend Web (sau khi làm `P1-03`): `http://<VPS_HOST>`
+
+---
+
+## 3. Tùy chọn bổ sung: Deploy lên Render & Vercel
+Nếu về sau muốn triển khai song song lên Render (`render.yaml`) và Vercel (`frontend/vercel.json`), chỉ cần bổ sung thêm `RENDER_DEPLOY_HOOK_URL`, `VERCEL_TOKEN`, `VERCEL_ORG_ID`, `VERCEL_PROJECT_ID` vào Repository Secrets.

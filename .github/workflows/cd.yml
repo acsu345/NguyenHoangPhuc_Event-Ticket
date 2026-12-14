@@ -9,8 +9,91 @@ on:
   workflow_dispatch:
 
 jobs:
-  deploy-backend:
-    name: Deploy Backend to Render
+  deploy-vps:
+    name: Deploy to VPS (Docker Compose via SSH)
+    runs-on: ubuntu-latest
+    if: >-
+      github.event_name == 'workflow_dispatch' ||
+      github.event.workflow_run.conclusion == 'success'
+
+    steps:
+      - name: Check VPS SSH secrets
+        id: check_vps
+        env:
+          VPS_HOST: ${{ secrets.VPS_HOST }}
+          VPS_USER: ${{ secrets.VPS_USER }}
+          VPS_SSH_KEY: ${{ secrets.VPS_SSH_KEY }}
+          VPS_PASSWORD: ${{ secrets.VPS_PASSWORD }}
+        run: |
+          if [ -z "$VPS_HOST" ] || [ -z "$VPS_USER" ]; then
+            echo "enabled=false" >> "$GITHUB_OUTPUT"
+            echo "Thieu VPS_HOST hoac VPS_USER trong GitHub Secrets. Bo qua deploy VPS."
+          elif [ -z "$VPS_SSH_KEY" ] && [ -z "$VPS_PASSWORD" ]; then
+            echo "enabled=false" >> "$GITHUB_OUTPUT"
+            echo "Thieu ca VPS_SSH_KEY lan VPS_PASSWORD trong GitHub Secrets. Bo qua deploy VPS."
+          else
+            echo "enabled=true" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Deploy on VPS via SSH
+        if: steps.check_vps.outputs.enabled == 'true'
+        uses: appleboy/ssh-action@v1.2.0
+        env:
+          VPS_HOST_VAL: ${{ secrets.VPS_HOST }}
+          DB_PASSWORD_SECRET: ${{ secrets.DB_PASSWORD }}
+          JWT_SECRET_VAL: ${{ secrets.JWT_SECRET }}
+          GEMINI_API_KEY_VAL: ${{ secrets.GEMINI_API_KEY }}
+          CORS_ORIGINS_VAL: ${{ secrets.CORS_ALLOWED_ORIGINS }}
+        with:
+          host: ${{ secrets.VPS_HOST }}
+          username: ${{ secrets.VPS_USER }}
+          port: ${{ secrets.VPS_PORT || 22 }}
+          key: ${{ secrets.VPS_SSH_KEY }}
+          password: ${{ secrets.VPS_PASSWORD }}
+          envs: VPS_HOST_VAL,DB_PASSWORD_SECRET,JWT_SECRET_VAL,GEMINI_API_KEY_VAL,CORS_ORIGINS_VAL
+          script: |
+            set -e
+            if ! command -v git >/dev/null 2>&1; then
+              echo "ERROR: git chua duoc cai dat tren VPS."
+              exit 1
+            fi
+            if ! command -v docker >/dev/null 2>&1; then
+              echo "ERROR: Docker chua duoc cai dat tren VPS. Hay cai Docker: curl -fsSL https://get.docker.com | sh"
+              exit 1
+            fi
+
+            APP_DIR="$HOME/bbticket"
+            REPO_URL="https://github.com/acsu345/NguyenHoangPhuc_Event-Ticket.git"
+
+            if [ ! -d "$APP_DIR/.git" ]; then
+              git clone "$REPO_URL" "$APP_DIR"
+            fi
+            cd "$APP_DIR"
+            git fetch origin main
+            git reset --hard origin/main
+
+            if [ ! -f .env ]; then
+              RAND_JWT=$(tr -dc 'A-Za-z0-9' </dev/urandom | head -c 64 || echo "bbticket-prod-jwt-secret-please-rotate-256bit-key-123456")
+              RAND_DB=$(tr -dc 'A-Za-z0-9' </dev/urandom | head -c 24 || echo "bbticket_db_pass_2026")
+              cat <<EOF > .env
+            DB_NAME=bbticket
+            DB_USER=bbticket_user
+            DB_PASSWORD=${DB_PASSWORD_SECRET:-$RAND_DB}
+            JWT_SECRET=${JWT_SECRET_VAL:-$RAND_JWT}
+            GEMINI_API_KEY=${GEMINI_API_KEY_VAL:-}
+            CORS_ALLOWED_ORIGINS=${CORS_ORIGINS_VAL:-http://${VPS_HOST_VAL},http://${VPS_HOST_VAL}:5173,http://localhost:5173,http://localhost}
+            EOF
+            fi
+
+            if [ -s frontend/src/main.tsx ]; then
+              docker compose --profile frontend up -d --build --remove-orphans
+            else
+              docker compose up -d --build --remove-orphans
+            fi
+            docker image prune -f
+
+  deploy-backend-render:
+    name: Deploy Backend to Render (Optional)
     runs-on: ubuntu-latest
     if: >-
       github.event_name == 'workflow_dispatch' ||
@@ -22,14 +105,13 @@ jobs:
           RENDER_DEPLOY_HOOK_URL: ${{ secrets.RENDER_DEPLOY_HOOK_URL }}
         run: |
           if [ -z "$RENDER_DEPLOY_HOOK_URL" ]; then
-            echo "RENDER_DEPLOY_HOOK_URL chua duoc cau hinh trong GitHub Secrets. Bo qua buoc deploy Backend."
+            echo "RENDER_DEPLOY_HOOK_URL chua duoc cau hinh. Bo qua buoc Render."
             exit 0
           fi
           curl -fsSL -X POST "$RENDER_DEPLOY_HOOK_URL"
-          echo "Da kich hoat deploy Backend len Render."
 
-  deploy-frontend:
-    name: Deploy Frontend to Vercel
+  deploy-frontend-vercel:
+    name: Deploy Frontend to Vercel (Optional)
     runs-on: ubuntu-latest
     if: >-
       github.event_name == 'workflow_dispatch' ||
@@ -48,10 +130,10 @@ jobs:
         run: |
           if [ -z "$VERCEL_TOKEN" ] || [ -z "$VERCEL_ORG_ID" ] || [ -z "$VERCEL_PROJECT_ID" ]; then
             echo "enabled=false" >> "$GITHUB_OUTPUT"
-            echo "Thieu VERCEL_TOKEN / VERCEL_ORG_ID / VERCEL_PROJECT_ID trong GitHub Secrets. Bo qua buoc deploy Frontend."
+            echo "Thieu Vercel secrets. Bo qua buoc Vercel."
           elif [ ! -s frontend/src/main.tsx ]; then
             echo "enabled=false" >> "$GITHUB_OUTPUT"
-            echo "Frontend chua co code (cho P1-03). Bo qua buoc deploy Frontend."
+            echo "Frontend chua co code (cho P1-03). Bo qua buoc Vercel."
           else
             echo "enabled=true" >> "$GITHUB_OUTPUT"
           fi
