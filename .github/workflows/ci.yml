@@ -1,0 +1,106 @@
+name: BBTicket CI
+
+on:
+  push:
+    branches: [main, develop]
+  pull_request:
+    branches: [main]
+
+jobs:
+  backend-ci:
+    name: Backend Build & Test (Java 17 / Maven)
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: backend
+
+    steps:
+      - name: Checkout source
+        uses: actions/checkout@v4
+
+      - name: Set up JDK 17
+        uses: actions/setup-java@v4
+        with:
+          java-version: '17'
+          distribution: 'temurin'
+          cache: 'maven'
+          cache-dependency-path: backend/pom.xml
+
+      - name: Run Maven tests
+        run: mvn -B test
+
+      - name: Package JAR (skip tests)
+        run: mvn -B package -DskipTests
+
+  database-ci:
+    name: Database Schema & Seed Validation (PostgreSQL 15)
+    runs-on: ubuntu-latest
+
+    services:
+      postgres:
+        image: postgres:15-alpine
+        env:
+          POSTGRES_DB: bbticket
+          POSTGRES_USER: bbticket_ci
+          POSTGRES_PASSWORD: bbticket_ci_password
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd pg_isready
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 5
+
+    steps:
+      - name: Checkout source
+        uses: actions/checkout@v4
+
+      - name: Install PostgreSQL client
+        run: sudo apt-get update && sudo apt-get install -y postgresql-client
+
+      - name: Apply schema.sql and seed.sql
+        env:
+          PGPASSWORD: bbticket_ci_password
+        run: |
+          psql -h localhost -U bbticket_ci -d bbticket -v ON_ERROR_STOP=1 -f database/schema.sql
+          psql -h localhost -U bbticket_ci -d bbticket -v ON_ERROR_STOP=1 -f database/seed.sql
+          psql -h localhost -U bbticket_ci -d bbticket -c "\dt"
+
+  frontend-ci:
+    name: Frontend Typecheck & Build (React 18 / Vite)
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: frontend
+
+    steps:
+      - name: Checkout source
+        uses: actions/checkout@v4
+
+      - name: Set up Node.js 22
+        uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+
+      - name: Check if Frontend implementation exists
+        id: check_fe
+        run: |
+          if [ -s src/main.tsx ]; then
+            echo "ready=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "ready=false" >> "$GITHUB_OUTPUT"
+            echo "Frontend skeleton chua co code (cho Phase P1-03), tam bo qua build."
+          fi
+
+      - name: Install dependencies
+        if: steps.check_fe.outputs.ready == 'true'
+        run: |
+          if [ -f package-lock.json ]; then
+            npm ci
+          else
+            npm install
+          fi
+
+      - name: Build & Typecheck Frontend
+        if: steps.check_fe.outputs.ready == 'true'
+        run: npm run build

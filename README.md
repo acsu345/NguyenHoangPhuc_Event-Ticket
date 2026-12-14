@@ -48,3 +48,4 @@ npm run dev
 - [Kiến trúc & Luồng màn hình chính](docs/architecture.md)
 - [Thiết kế ERD 8 bảng chuẩn hóa](docs/erd-database.md)
 - [Đặc tả RESTful API Endpoints](docs/api-endpoints.md)
+- [Hướng dẫn kết nối CI/CD (GitHub Actions, Render, Vercel)](docs/ci-cd-setup.md)
