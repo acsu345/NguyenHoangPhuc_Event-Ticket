@@ -40,6 +40,7 @@ jobs:
         uses: appleboy/ssh-action@v1.2.0
         env:
           VPS_HOST_VAL: ${{ secrets.VPS_HOST }}
+          VPS_PASS_VAL: ${{ secrets.VPS_PASSWORD }}
           DB_PASSWORD_SECRET: ${{ secrets.DB_PASSWORD }}
           JWT_SECRET_VAL: ${{ secrets.JWT_SECRET }}
           GEMINI_API_KEY_VAL: ${{ secrets.GEMINI_API_KEY }}
@@ -50,17 +51,51 @@ jobs:
           port: ${{ secrets.VPS_PORT || 22 }}
           key: ${{ secrets.VPS_SSH_KEY }}
           password: ${{ secrets.VPS_PASSWORD }}
-          envs: VPS_HOST_VAL,DB_PASSWORD_SECRET,JWT_SECRET_VAL,GEMINI_API_KEY_VAL,CORS_ORIGINS_VAL
+          envs: VPS_HOST_VAL,VPS_PASS_VAL,DB_PASSWORD_SECRET,JWT_SECRET_VAL,GEMINI_API_KEY_VAL,CORS_ORIGINS_VAL
           script: |
             set -e
-            if ! command -v git >/dev/null 2>&1; then
-              echo "ERROR: git chua duoc cai dat tren VPS."
-              exit 1
+            run_sudo() {
+              if [ "$(id -u)" -eq 0 ]; then
+                "$@"
+              elif sudo -n true 2>/dev/null; then
+                sudo "$@"
+              elif [ -n "$VPS_PASS_VAL" ]; then
+                printf '%s\n' "$VPS_PASS_VAL" | sudo -S "$@"
+              else
+                return 1
+              fi
+            }
+
+            if ! command -v git >/dev/null 2>&1 || ! command -v curl >/dev/null 2>&1; then
+              echo "Dang cai dat git va curl tren VPS..."
+              if command -v apt-get >/dev/null 2>&1; then
+                run_sudo apt-get update
+                run_sudo apt-get install -y git curl
+              elif command -v dnf >/dev/null 2>&1; then
+                run_sudo dnf install -y git curl
+              elif command -v yum >/dev/null 2>&1; then
+                run_sudo yum install -y git curl
+              else
+                echo "ERROR: Khong tim thay apt-get/dnf/yum de tu cai git."
+                exit 1
+              fi
             fi
+
             if ! command -v docker >/dev/null 2>&1; then
-              echo "ERROR: Docker chua duoc cai dat tren VPS. Hay cai Docker: curl -fsSL https://get.docker.com | sh"
-              exit 1
+              echo "Dang cai dat Docker tren VPS..."
+              curl -fsSL https://get.docker.com -o /tmp/get-docker.sh
+              run_sudo sh /tmp/get-docker.sh
+              rm -f /tmp/get-docker.sh
+              run_sudo systemctl enable --now docker || true
             fi
+
+            run_docker() {
+              if docker info >/dev/null 2>&1; then
+                docker "$@"
+              else
+                run_sudo docker "$@"
+              fi
+            }
 
             APP_DIR="$HOME/bbticket"
             REPO_URL="https://github.com/acsu345/NguyenHoangPhuc_Event-Ticket.git"
@@ -86,11 +121,11 @@ jobs:
             fi
 
             if [ -s frontend/src/main.tsx ]; then
-              docker compose --profile frontend up -d --build --remove-orphans
+              run_docker compose --profile frontend up -d --build --remove-orphans
             else
-              docker compose up -d --build --remove-orphans
+              run_docker compose up -d --build --remove-orphans
             fi
-            docker image prune -f
+            run_docker image prune -f
 
   deploy-backend-render:
     name: Deploy Backend to Render (Optional)
