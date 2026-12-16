@@ -7,21 +7,7 @@ import { ManualCheckinInput } from '@/components/checkin/ManualCheckinInput';
 export const CheckinPage: React.FC = () => {
   const activeEventId = 2;
   const [logs, setLogs] = useState<CheckinLog[]>([]);
-  const [lastResult, setLastResult] = useState<CheckinVerifyResponse | null>({
-    result: 'SUCCESS',
-    message: '1Z-8492-VIP • Nguyễn Minh Anh (VIP Lounge)',
-    log: {
-      id: 1,
-      eventId: 2,
-      attendeeName: 'Nguyễn Minh Anh',
-      ticketCode: '1Z-8492-VIP',
-      ticketTypeName: 'VIP Lounge',
-      scannedTimeText: '08:24:12',
-      scanMethod: 'CAMERA',
-      result: 'SUCCESS',
-      message: 'Check-in hợp lệ!',
-    },
-  });
+  const [lastResult, setLastResult] = useState<CheckinVerifyResponse | null>(null);
   const [verifying, setVerifying] = useState(false);
 
   useEffect(() => {
@@ -86,7 +72,7 @@ export const CheckinPage: React.FC = () => {
           <QrCameraScanner onScanSuccess={(code) => handleVerify(code, 'CAMERA')} />
 
           {/* Live Scan Verification Result */}
-          {lastResult && (
+          {lastResult ? (
             <div
               className={`p-4 rounded-md border flex items-start gap-3 ${
                 lastResult.result === 'SUCCESS'
@@ -112,6 +98,18 @@ export const CheckinPage: React.FC = () => {
                     : 'Mã vé không hợp lệ!'}
                 </span>
                 <span className="font-body text-body-md tabular-nums">{lastResult.message}</span>
+              </div>
+            </div>
+          ) : (
+            <div className="p-4 rounded-md border border-outline bg-surface flex items-start gap-3 text-on-surface-muted">
+              <span className="material-symbols-outlined text-title-lg shrink-0" aria-hidden="true">
+                qr_code_2
+              </span>
+              <div className="flex flex-col gap-0.5">
+                <span className="font-title text-title-md text-on-surface">Sẵn sàng xác thực</span>
+                <span className="font-body text-body-md">
+                  Quét mã QR hoặc nhập mã vé bên dưới để kiểm tra hợp lệ / chặn quét trùng.
+                </span>
               </div>
             </div>
           )}

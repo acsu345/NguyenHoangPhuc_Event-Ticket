@@ -76,7 +76,11 @@ export const checkinService = {
         };
       }
 
-      if (matchedTicket.status === 'CHECKED_IN') {
+      const alreadySucceededInLogs = logs.some(
+        (l) => l.ticketCode.toUpperCase() === cleanCode && l.result === 'SUCCESS'
+      );
+
+      if (matchedTicket.status === 'CHECKED_IN' || alreadySucceededInLogs) {
         const dupLog: CheckinLog = {
           id: Date.now(),
           eventId: payload.eventId,
