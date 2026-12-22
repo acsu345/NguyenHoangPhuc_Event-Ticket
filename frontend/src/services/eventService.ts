@@ -17,6 +17,16 @@ function saveStoredEvents(events: EventItem[]) {
   localStorage.setItem(STORAGE_KEYS.MOCK_EVENTS, JSON.stringify(events));
 }
 
+const DEFAULT_EVENT_BANNER =
+  'https://images.unsplash.com/photo-1540575467063-178a50c2df87?auto=format&fit=crop&w=1200&q=80';
+
+function normalizeEvent(ev: EventItem): EventItem {
+  return {
+    ...ev,
+    bannerUrl: ev.bannerUrl || DEFAULT_EVENT_BANNER,
+  };
+}
+
 export const eventService = {
   async getCategories(): Promise<Category[]> {
     try {
@@ -30,10 +40,19 @@ export const eventService = {
 
   async getPublicEvents(filters?: EventFilterParams): Promise<EventItem[]> {
     try {
-      const { data } = await axiosClient.get<ApiResponse<EventItem[]>>('/events', {
-        params: filters,
-      });
-      return data.data;
+      const params: Record<string, string> = {};
+      if (filters?.keyword) params.keyword = filters.keyword;
+      if (filters?.categorySlug && filters.categorySlug !== 'all') {
+        params.categorySlug = filters.categorySlug;
+      }
+      if (filters?.location && filters.location !== 'ALL') {
+        params.location = filters.location;
+      }
+      if (filters?.priceType && filters.priceType !== 'ALL') {
+        params.priceType = filters.priceType;
+      }
+      const { data } = await axiosClient.get<ApiResponse<EventItem[]>>('/events', { params });
+      return data.data.map(normalizeEvent);
     } catch {
       let list = loadStoredEvents().filter((e) => e.status === 'APPROVED');
       if (filters?.keyword) {
@@ -51,22 +70,31 @@ export const eventService = {
       if (filters?.location && filters.location !== 'ALL') {
         list = list.filter((e) => e.location.toLowerCase().includes(filters.location!.toLowerCase()));
       }
+      if (filters?.timeRange === 'THIS_WEEKEND') {
+        list = list.filter((e) => {
+          const day = new Date(e.startTime).getDay();
+          return day === 0 || day === 5 || day === 6;
+        });
+      }
       if (filters?.priceType === 'FREE') {
         list = list.filter((e) => e.ticketTypes.some((t) => t.price === 0));
       } else if (filters?.priceType === 'PAID') {
         list = list.filter((e) => e.ticketTypes.every((t) => t.price > 0));
       }
-      return list;
+      return list.map(normalizeEvent);
     }
   },
 
   async getEventById(idOrSlug: string | number): Promise<EventItem | undefined> {
     try {
       const { data } = await axiosClient.get<ApiResponse<EventItem>>(`/events/${idOrSlug}`);
-      return data.data;
+      return normalizeEvent(data.data);
     } catch {
       const list = loadStoredEvents();
-      return list.find((e) => String(e.id) === String(idOrSlug) || e.slug === String(idOrSlug));
+      const found = list.find(
+        (e) => String(e.id) === String(idOrSlug) || e.slug === String(idOrSlug)
+      );
+      return found ? normalizeEvent(found) : undefined;
     }
   },
 
