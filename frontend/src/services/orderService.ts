@@ -30,14 +30,20 @@ export const orderService = {
   ): Promise<{ order: Order; issuedTickets: Ticket[] }> {
     try {
       const createRes = await axiosClient.post<ApiResponse<Order>>('/orders', request);
-      const confirmRes = await axiosClient.post<ApiResponse<{ order: Order; tickets: Ticket[] }>>(
-        `/orders/${createRes.data.data.id}/confirm-payment`
+      const confirmRes = await axiosClient.post<ApiResponse<Order & { tickets?: Ticket[] }>>(
+        `/orders/${createRes.data.data.id}/confirm-payment`,
+        { paymentMethod: 'MOCK_QR_TRANSFER' }
       );
+      const paidOrder = confirmRes.data.data;
       return {
-        order: confirmRes.data.data.order,
-        issuedTickets: confirmRes.data.data.tickets,
+        order: paidOrder,
+        issuedTickets: paidOrder.tickets || [],
       };
-    } catch {
+    } catch (error: unknown) {
+      const axiosErr = error as { response?: { status?: number; data?: { message?: string } } };
+      if (axiosErr.response && axiosErr.response.status && axiosErr.response.status < 500) {
+        throw new Error(axiosErr.response.data?.message || 'Không thể hoàn tất đơn đặt vé');
+      }
       const orderId = Date.now();
       const order: Order = {
         id: orderId,

@@ -14,6 +14,7 @@ export const CheckoutPage: React.FC = () => {
   const [buyerEmail, setBuyerEmail] = useState(user?.email || 'attendee@bbticket.vn');
   const [buyerPhone, setBuyerPhone] = useState(user?.phone || '0901000003');
   const [submitting, setSubmitting] = useState(false);
+  const [errorMsg, setErrorMsg] = useState('');
 
   if (!draft) {
     return (
@@ -39,6 +40,7 @@ export const CheckoutPage: React.FC = () => {
 
   const handleConfirmPayment = async (e: React.FormEvent) => {
     e.preventDefault();
+    setErrorMsg('');
     setSubmitting(true);
     try {
       await orderService.createAndConfirmMockPayment(
@@ -56,6 +58,8 @@ export const CheckoutPage: React.FC = () => {
       );
       orderService.clearCheckoutDraft();
       navigate('/my-tickets?booked=1');
+    } catch (err: unknown) {
+      setErrorMsg(err instanceof Error ? err.message : 'Đặt vé thất bại');
     } finally {
       setSubmitting(false);
     }
@@ -71,6 +75,12 @@ export const CheckoutPage: React.FC = () => {
           Xác nhận đặt vé
         </h1>
       </header>
+
+      {errorMsg && (
+        <div className="p-4 rounded-lg bg-error-container text-on-error-container font-label text-label-md">
+          {errorMsg}
+        </div>
+      )}
 
       <form onSubmit={handleConfirmPayment} className="grid grid-cols-1 lg:grid-cols-12 gap-8 items-start">
         {/* Left: Attendee Info & Mock Bank Transfer QR (7 cols) */}
