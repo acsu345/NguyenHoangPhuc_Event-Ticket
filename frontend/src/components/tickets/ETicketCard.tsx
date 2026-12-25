@@ -19,7 +19,7 @@ export const ETicketCard: React.FC<ETicketCardProps> = ({ ticket, onZoomQr }) =>
       }`}
     >
       {/* Left Stub */}
-      <div className="sm:col-span-8 p-6 flex flex-col justify-between gap-4">
+      <div className="sm:col-span-8 p-4 sm:p-6 flex flex-col justify-between gap-4">
         <div className="flex flex-col gap-3">
           <div className="flex flex-wrap items-center gap-2">
             <span
@@ -112,11 +112,11 @@ export const ETicketCard: React.FC<ETicketCardProps> = ({ ticket, onZoomQr }) =>
       </div>
 
       {/* Right Stub (Perforated QR) */}
-      <div className="sm:col-span-4 p-6 bg-surface-muted border-t sm:border-t-0 sm:border-l border-dashed border-outline-strong flex flex-col items-center justify-center gap-3">
+      <div className="sm:col-span-4 p-4 sm:p-6 bg-surface-muted border-t sm:border-t-0 sm:border-l border-dashed border-outline-strong flex flex-col items-center justify-center gap-2.5">
         <button
           type="button"
           onClick={() => onZoomQr?.(ticket)}
-          className="hover:scale-[1.03] transition-transform duration-state-change focus:outline-none"
+          className="hover:scale-[1.03] active:scale-[0.98] transition-transform duration-state-change focus:outline-none"
           title="Nhấn để phóng to mã QR"
         >
           <QrCodeDisplay value={ticket.qrToken} size={isCheckedIn ? 108 : 124} dimmed={isCheckedIn} />
@@ -128,6 +128,16 @@ export const ETicketCard: React.FC<ETicketCardProps> = ({ ticket, onZoomQr }) =>
         >
           {isCheckedIn ? 'Đã xác thực' : ticket.gateHint || 'Quét tại cổng A'}
         </span>
+        {!isCheckedIn && (
+          <button
+            type="button"
+            onClick={() => onZoomQr?.(ticket)}
+            className="sm:hidden inline-flex items-center gap-1 px-3 py-1 rounded-full bg-primary-container text-on-primary-container font-label text-label-sm"
+          >
+            <span className="material-symbols-outlined text-label-md">zoom_in</span>
+            <span>Phóng to QR</span>
+          </button>
+        )}
       </div>
     </article>
   );
