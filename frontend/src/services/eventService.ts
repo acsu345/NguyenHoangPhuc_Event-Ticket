@@ -112,16 +112,35 @@ export const eventService = {
       id?: number;
     }
   ): Promise<EventItem> {
+    const normalizeDt = (dt: string) => (dt.length === 16 ? `${dt}:00` : dt);
+    const apiBody = {
+      title: payload.title,
+      categoryId: payload.categoryId,
+      description: payload.description,
+      bannerUrl: payload.bannerUrl,
+      location: payload.location,
+      address: payload.address,
+      startTime: normalizeDt(payload.startTime),
+      endTime: normalizeDt(payload.endTime),
+      ticketTypes: payload.ticketTypes.map((t) => ({
+        id: t.id > 1000000000 ? undefined : t.id,
+        name: t.name,
+        description: t.description,
+        price: t.price,
+        totalQuantity: t.totalQuantity,
+        maxPerOrder: t.maxPerOrder,
+      })),
+    };
     try {
       if (payload.id) {
         const { data } = await axiosClient.put<ApiResponse<EventItem>>(
           `/organizer/events/${payload.id}`,
-          payload
+          apiBody
         );
-        return data.data;
+        return normalizeEvent(data.data);
       }
-      const { data } = await axiosClient.post<ApiResponse<EventItem>>('/organizer/events', payload);
-      return data.data;
+      const { data } = await axiosClient.post<ApiResponse<EventItem>>('/organizer/events', apiBody);
+      return normalizeEvent(data.data);
     } catch {
       const events = loadStoredEvents();
       const slug = payload.title
