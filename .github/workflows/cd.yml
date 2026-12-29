@@ -8,6 +8,10 @@ on:
     branches: [main]
   workflow_dispatch:
 
+concurrency:
+  group: bbticket-cd-${{ github.ref }}
+  cancel-in-progress: false
+
 jobs:
   deploy-vps:
     name: Deploy to VPS (Docker Compose via SSH)
