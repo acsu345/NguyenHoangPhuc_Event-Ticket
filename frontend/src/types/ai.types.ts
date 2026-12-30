@@ -1,15 +1,18 @@
 export type EmailTone = 'Thân thiện' | 'Trang trọng' | 'Sôi nổi';
+export type EmailPurpose = 'INVITATION' | 'REMINDER';
 
 export interface AiEmailRequest {
   eventId: number;
   guestSegment: string;
   tone: EmailTone;
   recipientName?: string;
+  purpose?: EmailPurpose;
 }
 
 export interface AiEmailResponse {
   subject: string;
   body: string;
+  usedFallback?: boolean;
 }
 
 export interface AiFeedbackSummaryResponse {
