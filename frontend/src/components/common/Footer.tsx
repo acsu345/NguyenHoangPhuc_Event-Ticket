@@ -19,6 +19,12 @@ export const Footer: React.FC = () => {
             Vé của tôi
           </Link>
           <Link
+            to="/portal/login"
+            className="font-label text-label-md text-on-surface-muted hover:text-primary"
+          >
+            Cổng Ban tổ chức / Admin
+          </Link>
+          <Link
             to="/organizer/dashboard"
             className="font-label text-label-md text-on-surface-muted hover:text-on-surface"
           >

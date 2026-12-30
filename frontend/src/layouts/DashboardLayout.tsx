@@ -138,6 +138,15 @@ export const DashboardLayout: React.FC<DashboardLayoutProps> = ({ mode = 'organi
             </div>
           </div>
           <Link
+            to="/portal/login"
+            className="flex items-center justify-center gap-1.5 px-3 py-2 rounded-md bg-primary-container text-on-primary-container font-label text-label-sm hover:opacity-90 transition-opacity duration-state-change"
+          >
+            <span className="material-symbols-outlined text-label-lg" aria-hidden="true">
+              login
+            </span>
+            <span>Đăng nhập Portal</span>
+          </Link>
+          <Link
             to="/"
             className="flex items-center justify-center gap-1.5 px-3 py-2 rounded-md bg-surface border border-outline font-label text-label-sm text-on-surface hover:bg-surface-muted transition-colors duration-state-change"
           >

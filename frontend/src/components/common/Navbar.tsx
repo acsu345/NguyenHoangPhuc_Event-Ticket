@@ -129,12 +129,20 @@ export const Navbar: React.FC = () => {
               </span>
             </Link>
           ) : (
-            <Link
-              to="/login"
-              className="inline-flex items-center gap-1.5 px-4 py-2 rounded-md bg-primary text-on-primary font-label text-label-md hover:bg-primary-hover transition-colors duration-state-change shrink-0"
-            >
-              <span>Đăng nhập</span>
-            </Link>
+            <div className="flex items-center gap-2 shrink-0">
+              <Link
+                to="/login"
+                className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-md bg-primary text-on-primary font-label text-label-md hover:bg-primary-hover transition-colors duration-state-change"
+              >
+                <span>Đăng nhập</span>
+              </Link>
+              <Link
+                to="/register"
+                className="hidden sm:inline-flex items-center gap-1.5 px-3.5 py-2 rounded-md bg-surface border border-outline font-label text-label-md text-on-surface hover:bg-surface-muted transition-colors duration-state-change"
+              >
+                <span>Đăng ký</span>
+              </Link>
+            </div>
           )}
 
           <button

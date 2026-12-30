@@ -10,6 +10,7 @@ import { EventsExplorePage } from '@/pages/public/EventsExplorePage';
 import { EventDetailPage } from '@/pages/public/EventDetailPage';
 
 import { LoginPage } from '@/pages/auth/LoginPage';
+import { PortalLoginPage } from '@/pages/auth/PortalLoginPage';
 import { RegisterPage } from '@/pages/auth/RegisterPage';
 
 import { ProfilePage } from '@/pages/user/ProfilePage';
@@ -45,9 +46,12 @@ export const AppRoutes: React.FC = () => {
         </Route>
       </Route>
 
-      {/* Auth Shell */}
+      {/* Auth Shell (Tách riêng cổng Người dùng & Cổng Admin/Ban tổ chức) */}
       <Route element={<AuthLayout />}>
         <Route path="/login" element={<LoginPage />} />
+        <Route path="/portal/login" element={<PortalLoginPage />} />
+        <Route path="/admin/login" element={<PortalLoginPage />} />
+        <Route path="/organizer/login" element={<PortalLoginPage />} />
         <Route path="/register" element={<RegisterPage />} />
       </Route>
 
