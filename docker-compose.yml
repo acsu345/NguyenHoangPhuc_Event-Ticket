@@ -55,7 +55,7 @@ services:
     depends_on:
       - backend
     ports:
-      - "80:80"
+      - "${FRONTEND_PORT_BIND:-80}:80"
 
 volumes:
   postgres_data:

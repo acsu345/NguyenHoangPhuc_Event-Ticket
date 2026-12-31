@@ -49,13 +49,14 @@ jobs:
           JWT_SECRET_VAL: ${{ secrets.JWT_SECRET }}
           GEMINI_API_KEY_VAL: ${{ secrets.GEMINI_API_KEY }}
           CORS_ORIGINS_VAL: ${{ secrets.CORS_ALLOWED_ORIGINS }}
+          DOMAIN_NAME_VAL: ${{ secrets.DOMAIN_NAME }}
         with:
           host: ${{ secrets.VPS_HOST }}
           username: ${{ secrets.VPS_USER }}
           port: ${{ secrets.VPS_PORT || 22 }}
           key: ${{ secrets.VPS_SSH_KEY }}
           password: ${{ secrets.VPS_PASSWORD }}
-          envs: VPS_HOST_VAL,VPS_PASS_VAL,DB_PASSWORD_SECRET,JWT_SECRET_VAL,GEMINI_API_KEY_VAL,CORS_ORIGINS_VAL
+          envs: VPS_HOST_VAL,VPS_PASS_VAL,DB_PASSWORD_SECRET,JWT_SECRET_VAL,GEMINI_API_KEY_VAL,CORS_ORIGINS_VAL,DOMAIN_NAME_VAL
           script: |
             set -e
             run_sudo() {
@@ -124,7 +125,31 @@ jobs:
             EOF
             fi
 
-            if [ -s frontend/src/main.tsx ]; then
+            upsert_env() {
+              key="$1"
+              val="$2"
+              [ -n "$val" ] || return 0
+              grep -v "^${key}=" .env > .env.tmp || true
+              printf '%s=%s\n' "$key" "$val" >> .env.tmp
+              mv .env.tmp .env
+            }
+
+            upsert_env "DB_PASSWORD" "$DB_PASSWORD_SECRET"
+            upsert_env "JWT_SECRET" "$JWT_SECRET_VAL"
+            upsert_env "GEMINI_API_KEY" "$GEMINI_API_KEY_VAL"
+
+            if [ -n "$CORS_ORIGINS_VAL" ]; then
+              upsert_env "CORS_ALLOWED_ORIGINS" "$CORS_ORIGINS_VAL"
+            elif [ -n "$DOMAIN_NAME_VAL" ]; then
+              upsert_env "CORS_ALLOWED_ORIGINS" "https://${DOMAIN_NAME_VAL},http://${DOMAIN_NAME_VAL},http://${VPS_HOST_VAL},http://${VPS_HOST_VAL}:5173,http://localhost:5173,http://localhost"
+            fi
+
+            if [ -n "$DOMAIN_NAME_VAL" ]; then
+              upsert_env "DOMAIN_NAME" "$DOMAIN_NAME_VAL"
+              upsert_env "FRONTEND_PORT_BIND" "127.0.0.1:8081"
+              run_docker compose -f docker-compose.yml -f docker-compose.https.yml --profile frontend up -d --build --remove-orphans
+            elif [ -s frontend/src/main.tsx ]; then
+              upsert_env "FRONTEND_PORT_BIND" "80"
               run_docker compose --profile frontend up -d --build --remove-orphans
             else
               run_docker compose up -d --build --remove-orphans

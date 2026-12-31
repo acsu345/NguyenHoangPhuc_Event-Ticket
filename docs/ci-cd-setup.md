@@ -35,8 +35,9 @@ Vào **GitHub Repo → Settings → Secrets and variables → Actions → New re
 | `VPS_SSH_KEY` | Dùng Key **hoặc** Pass | Toàn bộ nội dung file Private Key SSH (`-----BEGIN ...-----`) |
 | `VPS_PASSWORD` | Dùng Pass **hoặc** Key | Mật khẩu SSH nếu không dùng Private Key |
 | `VPS_PORT` | Tùy chọn | Cổng SSH (mặc định `22` nếu bỏ trống) |
-| `GEMINI_API_KEY` | Tùy chọn (cần cho Phase 3) | API key Google Gemini (`gemini-2.5-flash`) |
-| `CORS_ALLOWED_ORIGINS` | Tùy chọn | Ví dụ `http://<VPS_HOST>,http://<VPS_HOST>:5173` |
+| `GEMINI_API_KEY` | Tùy chọn (cần cho Phase 3) | API key Google Gemini (`gemini-2.5-flash`), được tự đồng bộ vào `.env` VPS mỗi lần deploy |
+| `DOMAIN_NAME` | Tùy chọn (khi gắn tên miền HTTPS) | Tên miền đã trỏ bản ghi DNS `A` về `VPS_HOST` (ví dụ `bbticket.example.com`). Khi điền secret này, CD tự bật Caddy SSL (cổng `443`) cấp chứng chỉ Let's Encrypt miễn phí |
+| `CORS_ALLOWED_ORIGINS` | Tùy chọn | Ví dụ `https://bbticket.example.com,http://<VPS_HOST>` (tự động bao gồm `https://$DOMAIN_NAME` nếu bỏ trống) |
 
 ### Bước 3: Kiểm tra sau khi deploy
 - Khi push lên `main` và **BBTicket CI** xanh, job **`Deploy to VPS`** tự động chạy `docker compose up -d --build` tại `~/bbticket` trên máy ảo.
