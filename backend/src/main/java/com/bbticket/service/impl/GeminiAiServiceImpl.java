@@ -3,9 +3,12 @@ package com.bbticket.service.impl;
 import com.bbticket.config.GeminiConfig;
 import com.bbticket.dto.request.AiEmailRequest;
 import com.bbticket.dto.response.AiEmailResponse;
+import com.bbticket.dto.response.AiFeedbackSummaryResponse;
 import com.bbticket.entity.Event;
+import com.bbticket.entity.SurveyFeedback;
 import com.bbticket.exception.ResourceNotFoundException;
 import com.bbticket.repository.EventRepository;
+import com.bbticket.repository.SurveyFeedbackRepository;
 import com.bbticket.service.GeminiAiService;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
@@ -18,8 +21,11 @@ import org.springframework.util.StringUtils;
 import org.springframework.web.client.RestClient;
 
 import java.time.format.DateTimeFormatter;
+import java.util.ArrayList;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 
 @Slf4j
 @Service
@@ -29,6 +35,7 @@ public class GeminiAiServiceImpl implements GeminiAiService {
     private static final DateTimeFormatter EVENT_TIME_FMT = DateTimeFormatter.ofPattern("HH:mm 'ngày' dd/MM/yyyy");
 
     private final EventRepository eventRepository;
+    private final SurveyFeedbackRepository surveyFeedbackRepository;
     private final GeminiConfig geminiConfig;
     private final RestClient geminiRestClient;
     private final ObjectMapper objectMapper;
@@ -206,6 +213,203 @@ public class GeminiAiServiceImpl implements GeminiAiService {
                         name, request.getGuestSegment(), event.getTitle(), startText,
                         event.getLocation(), event.getAddress()
                 ))
+                .usedFallback(true)
+                .build();
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public AiFeedbackSummaryResponse summarizeEventFeedback(Long eventId) {
+        Event event = eventRepository.findWithDetailsById(eventId)
+                .orElseThrow(() -> new ResourceNotFoundException("Không tìm thấy sự kiện"));
+
+        List<SurveyFeedback> feedbacks = surveyFeedbackRepository.findByEventIdOrderBySubmittedAtDesc(eventId);
+        int totalResponses = feedbacks.size();
+
+        if (totalResponses == 0) {
+            return AiFeedbackSummaryResponse.builder()
+                    .eventId(eventId)
+                    .totalResponses(0)
+                    .averageRating(0.0)
+                    .returnRatePercent(0)
+                    .highlights(List.of("Chưa có phản hồi khảo sát nào cho sự kiện \"" + event.getTitle() + "\""))
+                    .improvements(List.of("Chưa đủ dữ liệu để phân tích điểm cần cải thiện"))
+                    .recommendations(List.of("Gửi link khảo sát tới người tham dự sau khi check-in sự kiện"))
+                    .usedFallback(true)
+                    .build();
+        }
+
+        double avg = feedbacks.stream().mapToInt(SurveyFeedback::getRating).average().orElse(0.0);
+        double averageRating = Math.round(avg * 10.0) / 10.0;
+        long satisfiedCount = feedbacks.stream().filter(f -> f.getRating() >= 4).count();
+        int returnRatePercent = (int) Math.round((satisfiedCount * 100.0) / totalResponses);
+
+        if (!StringUtils.hasText(geminiConfig.getApiKey())) {
+            log.info("GEMINI_API_KEY chưa cấu hình, tổng hợp báo cáo khảo sát bằng bộ phân tích nội bộ.");
+            return buildFeedbackFallback(event, feedbacks, totalResponses, averageRating, returnRatePercent);
+        }
+
+        try {
+            String prompt = buildFeedbackSummaryPrompt(event, feedbacks, totalResponses, averageRating);
+            Map<String, Object> payload = Map.of(
+                    "contents", List.of(Map.of("parts", List.of(Map.of("text", prompt)))),
+                    "generationConfig", Map.of(
+                            "temperature", 0.4,
+                            "responseMimeType", "application/json",
+                            "responseSchema", Map.of(
+                                    "type", "OBJECT",
+                                    "properties", Map.of(
+                                            "highlights", Map.of("type", "ARRAY", "items", Map.of("type", "STRING")),
+                                            "improvements", Map.of("type", "ARRAY", "items", Map.of("type", "STRING")),
+                                            "recommendations", Map.of("type", "ARRAY", "items", Map.of("type", "STRING"))
+                                    ),
+                                    "required", List.of("highlights", "improvements", "recommendations")
+                            )
+                    )
+            );
+
+            String rawResponse = geminiRestClient.post()
+                    .uri("/v1beta/models/{model}:generateContent?key={key}",
+                            geminiConfig.getModel(), geminiConfig.getApiKey())
+                    .contentType(MediaType.APPLICATION_JSON)
+                    .body(payload)
+                    .retrieve()
+                    .body(String.class);
+
+            return parseGeminiFeedbackJson(
+                    rawResponse, event, feedbacks, totalResponses, averageRating, returnRatePercent
+            );
+        } catch (Exception ex) {
+            log.warn("Gọi Gemini API tóm tắt khảo sát gặp sự cố ({}), dùng fallback.", ex.getMessage());
+            return buildFeedbackFallback(event, feedbacks, totalResponses, averageRating, returnRatePercent);
+        }
+    }
+
+    private String buildFeedbackSummaryPrompt(
+            Event event,
+            List<SurveyFeedback> feedbacks,
+            int totalResponses,
+            double averageRating
+    ) {
+        StringBuilder sb = new StringBuilder();
+        int limit = Math.min(feedbacks.size(), 50);
+        for (int i = 0; i < limit; i++) {
+            SurveyFeedback fb = feedbacks.get(i);
+            sb.append(String.format("- [%d/5 sao] %s%n", fb.getRating(), fb.getComment()));
+        }
+
+        return """
+                Bạn là trợ lý phân tích chất lượng sự kiện của nền tảng 1Zone / BBTicket.
+                Hãy phân tích các phản hồi khảo sát sau sự kiện "%s" (%d phản hồi, điểm trung bình %.1f/5.0)
+                và trả về JSON tiếng Việt súc tích gồm:
+                - "highlights": 3 điểm nổi bật được khách tham dự khen nhiều nhất
+                - "improvements": 3 vấn đề tồn đọng hoặc trải nghiệm cần cải thiện
+                - "recommendations": 3 đề xuất hành động cụ thể cho Ban tổ chức ở lần tổ chức tiếp theo
+
+                Danh sách phản hồi:
+                %s
+                """.formatted(event.getTitle(), totalResponses, averageRating, sb.toString());
+    }
+
+    private AiFeedbackSummaryResponse parseGeminiFeedbackJson(
+            String rawResponse,
+            Event event,
+            List<SurveyFeedback> feedbacks,
+            int totalResponses,
+            double averageRating,
+            int returnRatePercent
+    ) {
+        try {
+            JsonNode root = objectMapper.readTree(rawResponse);
+            String jsonText = root.path("candidates").path(0)
+                    .path("content").path("parts").path(0)
+                    .path("text").asText();
+
+            if (!StringUtils.hasText(jsonText)) {
+                return buildFeedbackFallback(event, feedbacks, totalResponses, averageRating, returnRatePercent);
+            }
+
+            JsonNode parsed = objectMapper.readTree(jsonText);
+            List<String> highlights = readStringArray(parsed.path("highlights"));
+            List<String> improvements = readStringArray(parsed.path("improvements"));
+            List<String> recommendations = readStringArray(parsed.path("recommendations"));
+
+            if (highlights.isEmpty() || improvements.isEmpty() || recommendations.isEmpty()) {
+                return buildFeedbackFallback(event, feedbacks, totalResponses, averageRating, returnRatePercent);
+            }
+
+            return AiFeedbackSummaryResponse.builder()
+                    .eventId(event.getId())
+                    .totalResponses(totalResponses)
+                    .averageRating(averageRating)
+                    .returnRatePercent(returnRatePercent)
+                    .highlights(highlights)
+                    .improvements(improvements)
+                    .recommendations(recommendations)
+                    .usedFallback(false)
+                    .build();
+        } catch (Exception ex) {
+            log.warn("Không parse được JSON tóm tắt khảo sát từ Gemini: {}", ex.getMessage());
+            return buildFeedbackFallback(event, feedbacks, totalResponses, averageRating, returnRatePercent);
+        }
+    }
+
+    private List<String> readStringArray(JsonNode node) {
+        List<String> result = new ArrayList<>();
+        if (node != null && node.isArray()) {
+            for (JsonNode item : node) {
+                String text = item.asText("").trim();
+                if (StringUtils.hasText(text)) {
+                    result.add(text);
+                }
+            }
+        }
+        return result;
+    }
+
+    private AiFeedbackSummaryResponse buildFeedbackFallback(
+            Event event,
+            List<SurveyFeedback> feedbacks,
+            int totalResponses,
+            double averageRating,
+            int returnRatePercent
+    ) {
+        Set<String> highlights = new LinkedHashSet<>();
+        Set<String> improvements = new LinkedHashSet<>();
+
+        for (SurveyFeedback fb : feedbacks) {
+            String snippet = fb.getComment().trim();
+            if (snippet.length() > 90) {
+                snippet = snippet.substring(0, 87) + "...";
+            }
+            if (fb.getRating() >= 4 && highlights.size() < 3) {
+                highlights.add(snippet);
+            } else if (fb.getRating() <= 3 && improvements.size() < 3) {
+                improvements.add(snippet);
+            }
+        }
+
+        if (highlights.isEmpty()) {
+            highlights.add("Check-in vé QR thuận tiện cho người tham dự tại \"" + event.getTitle() + "\"");
+        }
+        if (improvements.isEmpty()) {
+            improvements.add("Tiếp tục tối ưu điều phối khu vực check-in và lịch trình hỏi đáp");
+        }
+
+        List<String> recommendations = List.of(
+                "Duy trì quy trình quét vé QR 1 chạm và gửi nhắc lịch trước 24 giờ",
+                "Bố trí thêm biển chỉ dẫn khu vực check-in và hỗ trợ tại cổng chính",
+                "Theo dõi thêm góp ý chi tiết theo từng hạng vé để nâng cao tỷ lệ hài lòng (" + returnRatePercent + "%)"
+        );
+
+        return AiFeedbackSummaryResponse.builder()
+                .eventId(event.getId())
+                .totalResponses(totalResponses)
+                .averageRating(averageRating)
+                .returnRatePercent(returnRatePercent)
+                .highlights(new ArrayList<>(highlights))
+                .improvements(new ArrayList<>(improvements))
+                .recommendations(recommendations)
                 .usedFallback(true)
                 .build();
     }

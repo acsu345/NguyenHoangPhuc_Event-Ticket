@@ -11,6 +11,8 @@ export const SurveyPage: React.FC = () => {
   const [event, setEvent] = useState<EventItem | null>(null);
   const [rating, setRating] = useState(5);
   const [comment, setComment] = useState('');
+  const [submitting, setSubmitting] = useState(false);
+  const [errorMsg, setErrorMsg] = useState('');
   const [submitted, setSubmitted] = useState(false);
 
   useEffect(() => {
@@ -19,11 +21,23 @@ export const SurveyPage: React.FC = () => {
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    await surveyService.submitSurvey(
-      { eventId: Number(id || 2), rating, comment },
-      user?.fullName || 'Khách tham dự'
-    );
-    setSubmitted(true);
+    if (!comment.trim()) {
+      setErrorMsg('Vui lòng nhập nội dung góp ý trước khi gửi.');
+      return;
+    }
+    setErrorMsg('');
+    setSubmitting(true);
+    try {
+      await surveyService.submitSurvey(
+        { eventId: Number(id || 2), rating, comment: comment.trim() },
+        user?.fullName || 'Khách tham dự'
+      );
+      setSubmitted(true);
+    } catch {
+      setErrorMsg('Không thể gửi đánh giá lúc này, vui lòng thử lại.');
+    } finally {
+      setSubmitting(false);
+    }
   };
 
   return (
@@ -102,11 +116,18 @@ export const SurveyPage: React.FC = () => {
               />
             </div>
 
+            {errorMsg && (
+              <div className="p-3 rounded-md bg-error-container text-on-error-container font-label text-label-md">
+                {errorMsg}
+              </div>
+            )}
+
             <button
               type="submit"
-              className="w-full inline-flex items-center justify-center gap-2 px-5 py-3 rounded-md bg-primary text-on-primary font-label text-label-lg hover:bg-primary-hover"
+              disabled={submitting}
+              className="w-full inline-flex items-center justify-center gap-2 px-5 py-3 rounded-md bg-primary text-on-primary font-label text-label-lg hover:bg-primary-hover disabled:opacity-60"
             >
-              <span>Gửi đánh giá</span>
+              <span>{submitting ? 'Đang gửi đánh giá...' : 'Gửi đánh giá'}</span>
             </button>
           </form>
         )}

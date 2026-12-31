@@ -36,7 +36,7 @@ export const FeedbackSummaryReport: React.FC<FeedbackSummaryReportProps> = ({ ev
           <div>
             <h2 className="font-headline text-headline-md text-on-surface">AI Tóm tắt Khảo sát</h2>
             <p className="font-body text-body-md text-on-surface-muted">
-              Phân tích từ {summary?.totalResponses || 386} phản hồi sau sự kiện gần nhất.
+              Phân tích từ {summary?.totalResponses ?? 0} phản hồi sau sự kiện gần nhất.
             </p>
           </div>
         </div>
