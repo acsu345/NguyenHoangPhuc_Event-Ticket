@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { Link, NavLink, Outlet, useLocation } from 'react-router-dom';
+import { Link, NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom';
 import { useAuth } from '@/hooks/useAuth';
 import { DEFAULT_AVATAR_URL } from '@/utils/constants';
 
@@ -8,8 +8,9 @@ interface DashboardLayoutProps {
 }
 
 export const DashboardLayout: React.FC<DashboardLayoutProps> = ({ mode = 'organizer' }) => {
-  const { user, loginAsDemo } = useAuth();
+  const { user, logout } = useAuth();
   const location = useLocation();
+  const navigate = useNavigate();
   const [sidebarOpen, setSidebarOpen] = useState(false);
 
   const organizerLinks = [
@@ -83,41 +84,6 @@ export const DashboardLayout: React.FC<DashboardLayoutProps> = ({ mode = 'organi
                 <span>{item.label}</span>
               </NavLink>
             ))}
-
-            <div className="pt-4 mt-2 border-t border-outline flex flex-col gap-1">
-              <span className="px-3.5 pb-1 font-label text-label-sm text-on-surface-muted">
-                Chuyển cổng nhanh
-              </span>
-              {mode === 'organizer' ? (
-                <Link
-                  to="/admin/dashboard"
-                  onClick={() => {
-                    loginAsDemo('ADMIN');
-                    setSidebarOpen(false);
-                  }}
-                  className="flex items-center gap-3 px-3.5 py-2 rounded-md text-on-surface-muted hover:text-on-surface hover:bg-surface-muted font-label text-label-md"
-                >
-                  <span className="material-symbols-outlined text-title-md" aria-hidden="true">
-                    shield_person
-                  </span>
-                  <span>Cổng Admin</span>
-                </Link>
-              ) : (
-                <Link
-                  to="/organizer/dashboard"
-                  onClick={() => {
-                    loginAsDemo('ORGANIZER');
-                    setSidebarOpen(false);
-                  }}
-                  className="flex items-center gap-3 px-3.5 py-2 rounded-md text-on-surface-muted hover:text-on-surface hover:bg-surface-muted font-label text-label-md"
-                >
-                  <span className="material-symbols-outlined text-title-md" aria-hidden="true">
-                    campaign
-                  </span>
-                  <span>Cổng Ban tổ chức</span>
-                </Link>
-              )}
-            </div>
           </nav>
         </div>
 
@@ -137,15 +103,19 @@ export const DashboardLayout: React.FC<DashboardLayoutProps> = ({ mode = 'organi
               </span>
             </div>
           </div>
-          <Link
-            to="/portal/login"
-            className="flex items-center justify-center gap-1.5 px-3 py-2 rounded-md bg-primary-container text-on-primary-container font-label text-label-sm hover:opacity-90 transition-opacity duration-state-change"
+          <button
+            type="button"
+            onClick={() => {
+              logout();
+              navigate(mode === 'admin' ? '/admin/login' : '/organizer/login');
+            }}
+            className="flex items-center justify-center gap-1.5 px-3 py-2 rounded-md bg-error-container text-on-error-container font-label text-label-sm hover:opacity-90 transition-opacity duration-state-change"
           >
             <span className="material-symbols-outlined text-label-lg" aria-hidden="true">
-              login
+              logout
             </span>
-            <span>Đăng nhập Portal</span>
-          </Link>
+            <span>Đăng xuất</span>
+          </button>
           <Link
             to="/"
             className="flex items-center justify-center gap-1.5 px-3 py-2 rounded-md bg-surface border border-outline font-label text-label-sm text-on-surface hover:bg-surface-muted transition-colors duration-state-change"
@@ -184,7 +154,7 @@ export const DashboardLayout: React.FC<DashboardLayoutProps> = ({ mode = 'organi
               <span className="w-2 h-2 rounded-full bg-success" aria-hidden="true" />
               <span>Cổng A • Đang hoạt động</span>
             </span>
-          ) : (
+          ) : mode === 'organizer' ? (
             <Link
               to="/organizer/events/new"
               className="inline-flex items-center justify-center gap-1.5 px-4 py-2 rounded-md bg-primary text-on-primary font-label text-label-md hover:bg-primary-hover transition-colors duration-state-change shrink-0"
@@ -194,7 +164,7 @@ export const DashboardLayout: React.FC<DashboardLayoutProps> = ({ mode = 'organi
               </span>
               <span>Tạo sự kiện mới</span>
             </Link>
-          )}
+          ) : null}
         </header>
 
         <main className="flex-1 max-w-6xl w-full mx-auto px-4 sm:px-8 py-8 flex flex-col gap-10">

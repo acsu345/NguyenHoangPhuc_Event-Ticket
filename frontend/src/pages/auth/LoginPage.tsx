@@ -3,11 +3,11 @@ import { Link, useNavigate } from 'react-router-dom';
 import { useAuth } from '@/hooks/useAuth';
 
 export const LoginPage: React.FC = () => {
-  const { login, loginAsDemo } = useAuth();
+  const { login, loginAsDemo, logout } = useAuth();
   const navigate = useNavigate();
 
-  const [email, setEmail] = useState('attendee@bbticket.vn');
-  const [password, setPassword] = useState('123456');
+  const [email, setEmail] = useState('');
+  const [password, setPassword] = useState('');
   const [showPassword, setShowPassword] = useState(false);
   const [error, setError] = useState('');
   const [submitting, setSubmitting] = useState(false);
@@ -19,9 +19,8 @@ export const LoginPage: React.FC = () => {
     try {
       const user = await login({ email, password });
       if (user.role === 'ORGANIZER' || user.role === 'ADMIN') {
-        setError(
-          'Tài khoản này thuộc Ban tổ chức / Quản trị viên. Vui lòng đăng nhập qua Cổng Quản trị.'
-        );
+        logout();
+        setError('Tài khoản này không dành cho cổng Người tham dự.');
         return;
       }
       navigate('/');
@@ -102,19 +101,10 @@ export const LoginPage: React.FC = () => {
       {/* Right Clean Form Panel (7 cols) */}
       <section className="lg:col-span-7 p-6 sm:p-10 flex flex-col justify-center gap-6 bg-surface-card">
         <header className="flex flex-col gap-1.5">
-          <div className="flex items-center justify-between gap-2">
-            <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-primary-container text-on-primary-container font-label text-label-sm">
-              <span className="w-2 h-2 rounded-full bg-primary" />
-              <span>Cổng Người tham dự</span>
-            </span>
-            <Link
-              to="/portal/login"
-              className="inline-flex items-center gap-1 font-label text-label-sm text-coral-accent hover:underline"
-            >
-              <span>Ban tổ chức / Admin</span>
-              <span className="material-symbols-outlined text-label-md">arrow_forward</span>
-            </Link>
-          </div>
+          <span className="inline-flex self-start items-center gap-1.5 px-3 py-1 rounded-full bg-primary-container text-on-primary-container font-label text-label-sm">
+            <span className="w-2 h-2 rounded-full bg-primary" />
+            <span>Tài khoản Người tham dự</span>
+          </span>
           <h1 className="font-display text-headline-lg text-on-surface mt-1">
             Chào bạn trở lại!
           </h1>
@@ -204,21 +194,13 @@ export const LoginPage: React.FC = () => {
             <span>Dùng thử nhanh tài khoản Người tham dự</span>
           </button>
 
-          <div className="flex flex-wrap items-center justify-between gap-2 text-body-md pt-1">
+          <div className="flex items-center justify-center text-body-md pt-1">
             <span className="text-on-surface-muted">
               Chưa có tài khoản?{' '}
               <Link to="/register" className="font-label text-primary hover:underline">
                 Đăng ký miễn phí
               </Link>
             </span>
-
-            <Link
-              to="/portal/login"
-              className="inline-flex items-center gap-1 font-label text-label-sm text-on-surface-muted hover:text-coral-accent"
-            >
-              <span className="material-symbols-outlined text-label-lg">admin_panel_settings</span>
-              <span>Đăng nhập Ban tổ chức / Admin</span>
-            </Link>
           </div>
         </div>
       </section>

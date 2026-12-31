@@ -46,31 +46,35 @@ export const AppRoutes: React.FC = () => {
         </Route>
       </Route>
 
-      {/* Auth Shell (Tách riêng cổng Người dùng & Cổng Admin/Ban tổ chức) */}
+      {/* Auth Shell (Tách riêng từng cổng: Người tham dự / Ban tổ chức / Admin) */}
       <Route element={<AuthLayout />}>
         <Route path="/login" element={<LoginPage />} />
-        <Route path="/portal/login" element={<PortalLoginPage />} />
-        <Route path="/admin/login" element={<PortalLoginPage />} />
-        <Route path="/organizer/login" element={<PortalLoginPage />} />
+        <Route path="/organizer/login" element={<PortalLoginPage mode="ORGANIZER" />} />
+        <Route path="/admin/login" element={<PortalLoginPage mode="ADMIN" />} />
+        <Route path="/portal/login" element={<Navigate to="/organizer/login" replace />} />
         <Route path="/register" element={<RegisterPage />} />
       </Route>
 
-      {/* Organizer & Check-in & AI Portal */}
-      <Route element={<DashboardLayout mode="organizer" />}>
-        <Route path="/organizer/dashboard" element={<OrganizerDashboardPage />} />
-        <Route path="/organizer/events" element={<ManageEventsPage />} />
-        <Route path="/organizer/events/new" element={<CreateEditEventPage />} />
-        <Route path="/organizer/events/:id/edit" element={<CreateEditEventPage />} />
-        <Route path="/organizer/checkin" element={<CheckinPage />} />
-        <Route path="/organizer/ai" element={<AiAssistantPage />} />
+      {/* Organizer & Check-in & AI Portal (Protected) */}
+      <Route element={<ProtectedRoute allowedRoles={['ORGANIZER', 'ADMIN']} redirectTo="/organizer/login" />}>
+        <Route element={<DashboardLayout mode="organizer" />}>
+          <Route path="/organizer/dashboard" element={<OrganizerDashboardPage />} />
+          <Route path="/organizer/events" element={<ManageEventsPage />} />
+          <Route path="/organizer/events/new" element={<CreateEditEventPage />} />
+          <Route path="/organizer/events/:id/edit" element={<CreateEditEventPage />} />
+          <Route path="/organizer/checkin" element={<CheckinPage />} />
+          <Route path="/organizer/ai" element={<AiAssistantPage />} />
+        </Route>
       </Route>
 
-      {/* Admin Portal */}
-      <Route element={<DashboardLayout mode="admin" />}>
-        <Route path="/admin/dashboard" element={<AdminDashboardPage />} />
-        <Route path="/admin/events" element={<AdminEventsPage />} />
-        <Route path="/admin/categories" element={<AdminCategoriesPage />} />
-        <Route path="/admin/users" element={<AdminUsersPage />} />
+      {/* Admin Portal (Protected strictly for ADMIN) */}
+      <Route element={<ProtectedRoute allowedRoles={['ADMIN']} redirectTo="/admin/login" />}>
+        <Route element={<DashboardLayout mode="admin" />}>
+          <Route path="/admin/dashboard" element={<AdminDashboardPage />} />
+          <Route path="/admin/events" element={<AdminEventsPage />} />
+          <Route path="/admin/categories" element={<AdminCategoriesPage />} />
+          <Route path="/admin/users" element={<AdminUsersPage />} />
+        </Route>
       </Route>
 
       <Route path="*" element={<Navigate to="/" replace />} />

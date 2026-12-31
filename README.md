@@ -65,8 +65,8 @@ Tài khoản mẫu trong `database/seed.sql` sử dụng mật khẩu mặc đ�
 | Vai trò | Đường dẫn đăng nhập | Email mẫu |
 | :--- | :--- | :--- |
 | **Người tham dự (`ATTENDEE`)** | `/login` (hoặc đăng ký tại `/register`) | `attendee@bbticket.vn` |
-| **Ban tổ chức (`ORGANIZER`)** | `/portal/login` | `organizer@bbticket.vn` |
-| **Quản trị viên (`ADMIN`)** | `/portal/login` | `admin@bbticket.vn` |
+| **Ban tổ chức (`ORGANIZER`)** | `/organizer/login` | `organizer@bbticket.vn` |
+| **Quản trị viên (`ADMIN`)** | `/admin/login` (cổng nội bộ tách riêng) | `admin@bbticket.vn` |
 
 ## 5. Kiểm thử tự động
 

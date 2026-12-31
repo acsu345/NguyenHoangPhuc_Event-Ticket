@@ -249,13 +249,13 @@ export const RegisterPage: React.FC = () => {
         <div className="flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-outline text-body-md">
           <span className="text-on-surface-muted">
             Đã có tài khoản?{' '}
-            <Link to="/login" className="font-label text-primary hover:underline">
-              Đăng nhập Người dùng
+            <Link
+              to={role === 'ORGANIZER' ? '/organizer/login' : '/login'}
+              className="font-label text-primary hover:underline"
+            >
+              {role === 'ORGANIZER' ? 'Đăng nhập Ban tổ chức' : 'Đăng nhập ngay'}
             </Link>
           </span>
-          <Link to="/portal/login" className="font-label text-label-sm text-coral-accent hover:underline">
-            Cổng Ban tổ chức / Admin →
-          </Link>
         </div>
       </section>
     </div>
