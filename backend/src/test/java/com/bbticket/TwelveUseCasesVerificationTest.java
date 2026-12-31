@@ -8,6 +8,7 @@ import com.bbticket.controller.AuthController;
 import com.bbticket.controller.CategoryController;
 import com.bbticket.controller.CheckinController;
 import com.bbticket.controller.EventController;
+import com.bbticket.controller.HealthController;
 import com.bbticket.controller.OrderController;
 import com.bbticket.controller.OrganizerController;
 import com.bbticket.controller.SurveyController;
@@ -98,6 +99,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
         UserController.class,
         CategoryController.class,
         EventController.class,
+        HealthController.class,
         OrderController.class,
         TicketController.class,
         OrganizerController.class,
@@ -164,6 +166,9 @@ class TwelveUseCasesVerificationTest {
                 .thenReturn(List.of());
 
         // Public endpoints accessible without JWT
+        mockMvc.perform(get("/api/health"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.status").value("UP"));
         mockMvc.perform(get("/api/categories")).andExpect(status().isOk());
         mockMvc.perform(get("/api/events")).andExpect(status().isOk());
 

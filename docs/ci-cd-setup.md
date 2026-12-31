@@ -47,5 +47,12 @@ Vào **GitHub Repo → Settings → Secrets and variables → Actions → New re
 
 ---
 
-## 3. Tùy chọn bổ sung: Deploy lên Render & Vercel
-Nếu về sau muốn triển khai song song lên Render (`render.yaml`) và Vercel (`frontend/vercel.json`), chỉ cần bổ sung thêm `RENDER_DEPLOY_HOOK_URL`, `VERCEL_TOKEN`, `VERCEL_ORG_ID`, `VERCEL_PROJECT_ID` vào Repository Secrets.
+## 3. Triển khai Cloud HTTPS (Render / Railway + Vercel) & Test QR Camera thực tế
+- **Backend & PostgreSQL (Render / Railway)**:
+  - Render đọc trực tiếp [`render.yaml`](../render.yaml) (PostgreSQL 15 + Docker service, healthcheck `GET /api/health`).
+  - Nạp dữ liệu chuẩn bằng `database/schema.sql` và `database/seed.sql` (bao gồm 8 sự kiện mẫu & 22 khảo sát).
+  - Thiết lập `CORS_ALLOWED_ORIGINS` bao gồm domain Vercel HTTPS (hỗ trợ wildcard `https://*.vercel.app`).
+- **Frontend SPA (Vercel)**:
+  - Trỏ Root Directory về `frontend`, biến môi trường `VITE_API_BASE_URL=https://<backend-domain>/api` (`frontend/vercel.json` đã cấu hình SPA rewrite).
+  - Sử dụng domain `https://...` của Vercel để mở `/organizer/checkin` trên camera điện thoại (trình duyệt di động yêu cầu HTTPS để cấp quyền camera cho `html5-qrcode`).
+- Nếu muốn kích hoạt auto-deploy từ GitHub Actions, bổ sung thêm `RENDER_DEPLOY_HOOK_URL`, `VERCEL_TOKEN`, `VERCEL_ORG_ID`, `VERCEL_PROJECT_ID` vào Repository Secrets.
