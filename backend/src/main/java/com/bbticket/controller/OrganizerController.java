@@ -3,6 +3,8 @@ package com.bbticket.controller;
 import com.bbticket.dto.request.EventRequest;
 import com.bbticket.dto.response.ApiResponse;
 import com.bbticket.dto.response.EventResponse;
+import com.bbticket.dto.response.OrganizerDashboardResponse;
+import com.bbticket.dto.response.OrganizerStatsResponse;
 import com.bbticket.security.UserPrincipal;
 import com.bbticket.service.OrganizerService;
 import io.swagger.v3.oas.annotations.Operation;
@@ -23,14 +25,22 @@ import org.springframework.web.bind.annotation.RestController;
 import java.util.List;
 
 @RestController
-@RequestMapping("/api/organizer/events")
+@RequestMapping("/api/organizer")
 @RequiredArgsConstructor
-@Tag(name = "Organizer Events", description = "Ban tổ chức tạo và chỉnh sửa sự kiện kèm hạng vé động")
+@Tag(name = "Organizer Events & Dashboard", description = "Ban tổ chức tạo/sửa sự kiện, xem thống kê doanh thu & check-in")
 public class OrganizerController {
 
     private final OrganizerService organizerService;
 
-    @GetMapping
+    @GetMapping("/dashboard")
+    @Operation(summary = "Tổng quan doanh thu, tiến độ bán vé và tỷ lệ check-in của Ban tổ chức")
+    public ResponseEntity<ApiResponse<OrganizerDashboardResponse>> getDashboard(
+            @AuthenticationPrincipal UserPrincipal principal
+    ) {
+        return ResponseEntity.ok(ApiResponse.ok(organizerService.getOrganizerDashboard(principal.getId())));
+    }
+
+    @GetMapping("/events")
     @Operation(summary = "Danh sách sự kiện của Ban tổ chức hiện tại")
     public ResponseEntity<ApiResponse<List<EventResponse>>> getMyEvents(
             @AuthenticationPrincipal UserPrincipal principal
@@ -38,7 +48,16 @@ public class OrganizerController {
         return ResponseEntity.ok(ApiResponse.ok(organizerService.getOrganizerEvents(principal.getId())));
     }
 
-    @PostMapping
+    @GetMapping("/events/{id}/stats")
+    @Operation(summary = "Thống kê doanh thu, tiến độ bán vé theo hạng và tỷ lệ check-in của sự kiện")
+    public ResponseEntity<ApiResponse<OrganizerStatsResponse>> getEventStats(
+            @AuthenticationPrincipal UserPrincipal principal,
+            @PathVariable Long id
+    ) {
+        return ResponseEntity.ok(ApiResponse.ok(organizerService.getEventStats(principal.getId(), id)));
+    }
+
+    @PostMapping("/events")
     @Operation(summary = "Tạo sự kiện mới kèm danh sách hạng vé động")
     public ResponseEntity<ApiResponse<EventResponse>> createEvent(
             @AuthenticationPrincipal UserPrincipal principal,
@@ -49,7 +68,7 @@ public class OrganizerController {
                 .body(ApiResponse.ok("Tạo sự kiện thành công", created));
     }
 
-    @PutMapping("/{id}")
+    @PutMapping("/events/{id}")
     @Operation(summary = "Cập nhật thông tin sự kiện và hạng vé")
     public ResponseEntity<ApiResponse<EventResponse>> updateEvent(
             @AuthenticationPrincipal UserPrincipal principal,

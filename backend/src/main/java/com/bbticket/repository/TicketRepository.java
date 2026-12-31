@@ -2,6 +2,7 @@ package com.bbticket.repository;
 
 import com.bbticket.entity.Ticket;
 import com.bbticket.entity.enums.OrderStatus;
+import com.bbticket.entity.enums.TicketStatus;
 import org.springframework.data.jpa.repository.EntityGraph;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Modifying;
@@ -30,4 +31,6 @@ public interface TicketRepository extends JpaRepository<Ticket, Long> {
     int markCheckedInAtomically(@Param("ticketId") Long ticketId, @Param("now") LocalDateTime now);
 
     long countByEventId(Long eventId);
+
+    long countByEventIdAndStatus(Long eventId, TicketStatus status);
 }

@@ -3,6 +3,8 @@ package com.bbticket.controller;
 import com.bbticket.dto.request.EventRequest;
 import com.bbticket.dto.request.TicketTypeRequest;
 import com.bbticket.dto.response.EventResponse;
+import com.bbticket.dto.response.OrganizerDashboardResponse;
+import com.bbticket.dto.response.OrganizerStatsResponse;
 import com.bbticket.entity.User;
 import com.bbticket.entity.enums.EventStatus;
 import com.bbticket.entity.enums.Role;
@@ -31,6 +33,7 @@ import java.util.List;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.when;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
@@ -104,6 +107,58 @@ class OrganizerControllerTest {
                 .andExpect(status().isCreated())
                 .andExpect(jsonPath("$.success").value(true))
                 .andExpect(jsonPath("$.data.title").value("Tech Meetup 2027"));
+        SecurityContextHolder.clearContext();
+    }
+
+    @Test
+    void getDashboardAndEventStats_returnsAggregatedMetrics() throws Exception {
+        mockOrganizer(2L);
+
+        when(organizerService.getOrganizerDashboard(2L)).thenReturn(
+                OrganizerDashboardResponse.builder()
+                        .stats(OrganizerDashboardResponse.DashboardStats.builder()
+                                .totalRevenue(BigDecimal.valueOf(12000000))
+                                .ticketsSold(50)
+                                .ticketsTotal(100)
+                                .checkinRatePercent(80.0)
+                                .avgCheckinSeconds(1.4)
+                                .build())
+                        .rows(List.of(
+                                OrganizerDashboardResponse.EventRow.builder()
+                                        .id(1L)
+                                        .title("Tech Meetup 2027")
+                                        .ticketsSold(50)
+                                        .ticketsTotal(100)
+                                        .revenue(BigDecimal.valueOf(12000000))
+                                        .statusLabel("Đang mở bán")
+                                        .statusTone("success")
+                                        .build()
+                        ))
+                        .build()
+        );
+
+        when(organizerService.getEventStats(2L, 1L)).thenReturn(
+                OrganizerStatsResponse.builder()
+                        .eventId(1L)
+                        .eventTitle("Tech Meetup 2027")
+                        .totalRevenue(BigDecimal.valueOf(12000000))
+                        .ticketsSold(50)
+                        .ticketsTotal(100)
+                        .checkedInCount(40)
+                        .checkinRatePercent(80.0)
+                        .build()
+        );
+
+        mockMvc.perform(get("/api/organizer/dashboard"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.stats.ticketsSold").value(50))
+                .andExpect(jsonPath("$.data.rows[0].statusLabel").value("Đang mở bán"));
+
+        mockMvc.perform(get("/api/organizer/events/1/stats"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.checkedInCount").value(40))
+                .andExpect(jsonPath("$.data.checkinRatePercent").value(80.0));
+
         SecurityContextHolder.clearContext();
     }
 }

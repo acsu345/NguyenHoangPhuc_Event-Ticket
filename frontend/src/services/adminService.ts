@@ -87,9 +87,10 @@ export const adminService = {
     }
   },
 
-  async getCategories(): Promise<Category[]> {
+  async getCategories(includeHidden = true): Promise<Category[]> {
     try {
-      const { data } = await axiosClient.get<ApiResponse<Category[]>>('/categories');
+      const endpoint = includeHidden ? '/admin/categories' : '/categories';
+      const { data } = await axiosClient.get<ApiResponse<Category[]>>(endpoint);
       return data.data;
     } catch {
       const raw = localStorage.getItem(STORAGE_KEYS.MOCK_CATEGORIES);
@@ -123,13 +124,18 @@ export const adminService = {
   },
 
   async toggleCategory(categoryId: number): Promise<Category[]> {
-    const raw = localStorage.getItem(STORAGE_KEYS.MOCK_CATEGORIES);
-    const list = raw ? (JSON.parse(raw) as Category[]) : MOCK_CATEGORIES;
-    const updated = list.map((c) =>
-      c.id === categoryId ? { ...c, isActive: !c.isActive } : c
-    );
-    localStorage.setItem(STORAGE_KEYS.MOCK_CATEGORIES, JSON.stringify(updated));
-    return updated;
+    try {
+      await axiosClient.patch<ApiResponse<Category>>(`/admin/categories/${categoryId}/toggle`);
+      return await this.getCategories(true);
+    } catch {
+      const raw = localStorage.getItem(STORAGE_KEYS.MOCK_CATEGORIES);
+      const list = raw ? (JSON.parse(raw) as Category[]) : MOCK_CATEGORIES;
+      const updated = list.map((c) =>
+        c.id === categoryId ? { ...c, isActive: !c.isActive } : c
+      );
+      localStorage.setItem(STORAGE_KEYS.MOCK_CATEGORIES, JSON.stringify(updated));
+      return updated;
+    }
   },
 
   async getUsers(): Promise<User[]> {
